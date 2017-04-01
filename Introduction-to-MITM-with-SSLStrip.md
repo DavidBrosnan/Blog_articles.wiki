@@ -1,4 +1,33 @@
-You’ve just broken into your target’s internal network, whether it was some perfectly executed social engineering scheme or leveraging an overlooked unpatched vulnerability, you hit the jackpot. Now you figure it’s time to settle yourself in-between the would-be victim with a man in the middle attack and start sniffing traffic for some credentials. You fire up Wireshark, apply filters, and get ready for the keys to the kingdom to be handed over -- except for one issue. Websites these days are starting to listen to the Security industry (it’s still like pulling teeth), and HTTPS is being leveraged for at least their login pages. Good thing we have a tool for just the occasion. First let me introduce you to my virtual test environment (Virtualbox Host-only network) **Attacker:** **OS:** Kali Linux 2.0 **IP:** 192.168.56.103 **MAC:** 08:00:27:07:52:ef **Victim:** **OS:** Windows 10 **IP:** 192.168.56.104 **MAC:** 08:00:27:70:06:62 **Server:** **OS:** Ubuntu Server **IP:** 192.168.56.106 **MAC:** 08:00:27:9d:2a:da In order for me to show you how to make full use of SSLStrip I’m going to cover how to perform a specific type of Man in the Middle attack known as ARP cache poisoning.
+You’ve just broken into your target’s internal network, whether it was some perfectly executed social engineering scheme or leveraging an overlooked unpatched vulnerability, you hit the jackpot. Now you figure it’s time to settle yourself in-between the would-be victim with a man in the middle attack and start sniffing traffic for some credentials. You fire up Wireshark, apply filters, and get ready for the keys to the kingdom to be handed over -- except for one issue. Websites these days are starting to listen to the Security industry (it’s still like pulling teeth), and HTTPS is being leveraged for at least their login pages. Good thing we have a tool for just the occasion. 
+
+First let me introduce you to my virtual test environment (Virtualbox Host-only network) 
+
+**Attacker:** 
+
+**OS:** Kali Linux 2.0 
+
+**IP:** 192.168.56.103 
+
+**MAC:** 08:00:27:07:52:ef 
+
+**Victim:** 
+
+**OS:** Windows 10 
+
+**IP:** 192.168.56.104 
+
+**MAC:** 08:00:27:70:06:62 
+
+**Server:** 
+
+**OS:** Ubuntu Server 
+
+**IP:** 192.168.56.106 
+
+**MAC:** 08:00:27:9d:2a:da 
+
+
+In order for me to show you how to make full use of SSLStrip I’m going to cover how to perform a specific type of Man in the Middle attack known as ARP cache poisoning.
 
 ## <span style="text-decoration: underline;">The Address Resolution Protocol</span>
 
@@ -6,7 +35,25 @@ ARP is a layer-2 protocol that allows machines to map IP Addresses to MAC addres
 
 ![1Wireshark](https://github.com/DavidBrosnan/Blog_articles/blob/master/MITM_SSL_Strip/1Wireshark.png) 
 
-First, a machine would broadcast to the subnet asking for someone to tell them the MAC address for the IP address in question and leaves their IP address for the response. Then, <span style="text-decoration: underline;">normally</span> the owner of the IP address would send an ARP reply stating the the IP address in question can be found at the MAC address they provide (normally their own MAC address). So the reason I underlined normally is because we are going to use this oversight in the protocol to our advantage, by performing what is called a gratuitous ARP reply. Imagine a real world scenario where your name is Bob and you want to know Alice’s address to send a letter but Oscar is determined to read the contents of the letter. **Bob:** Hey what is Alice’s address? Tell Bob **Alice:** Hey you can find Alice at 123 Candy Lane Bob then has some short-term memory of Alice’s address before he may need to ask for it again at some point in the future. This is analogous to a machine’s ARP cache where they store previous answers to ARP requests for a period of time before it has to ask again. Now the weakness of the ARP cache is that for a single IP address it will only remember the last MAC address it was told (it doesn’t matter who the reply comes from, just to make our lives easier), this is where the gratuitous reply comes in. Here is the same situation as before with a twist. **Bob:** Hey what is Alice’s address? Tell Bob **Alice:** Hey you can find Alice at 123 Candy Lane **Oscar:** Hey you can find Alice at 456 Candy Lane **Oscar:** Hey you can find Alice at 456 Candy Lane **Oscar:** Hey you can find Alice at 456 Candy Lane Since Bob has some odd short-term memory he is only able to remember the last reply to his question when he tries to send a letter to Alice it will instead go to Oscars address. Now all Oscar needs to do is open the letter, read its contents, close the letter, and then forward along the message to its intended destination with no one the wiser.
+First, a machine would broadcast to the subnet asking for someone to tell them the MAC address for the IP address in question and leaves their IP address for the response. Then, <span style="text-decoration: underline;">normally</span> the owner of the IP address would send an ARP reply stating the the IP address in question can be found at the MAC address they provide (normally their own MAC address). So the reason I underlined normally is because we are going to use this oversight in the protocol to our advantage, by performing what is called a gratuitous ARP reply. Imagine a real world scenario where your name is Bob and you want to know Alice’s address to send a letter but Oscar is determined to read the contents of the letter. 
+
+**Bob:** Hey what is Alice’s address? Tell Bob 
+
+**Alice:** Hey you can find Alice at 123 Candy Lane 
+
+Bob then has some short-term memory of Alice’s address before he may need to ask for it again at some point in the future. This is analogous to a machine’s ARP cache where they store previous answers to ARP requests for a period of time before it has to ask again. Now the weakness of the ARP cache is that for a single IP address it will only remember the last MAC address it was told (it doesn’t matter who the reply comes from, just to make our lives easier), this is where the gratuitous reply comes in. Here is the same situation as before with a twist. 
+
+**Bob:** Hey what is Alice’s address? Tell Bob 
+
+**Alice:** Hey you can find Alice at 123 Candy Lane 
+
+**Oscar:** Hey you can find Alice at 456 Candy Lane 
+
+**Oscar:** Hey you can find Alice at 456 Candy Lane 
+
+**Oscar:** Hey you can find Alice at 456 Candy Lane 
+
+Since Bob has some odd short-term memory he is only able to remember the last reply to his question when he tries to send a letter to Alice it will instead go to Oscars address. Now all Oscar needs to do is open the letter, read its contents, close the letter, and then forward along the message to its intended destination with no one the wiser.
 
 ## <span style="text-decoration: underline;">Using Arpspoof</span>
 
@@ -14,13 +61,21 @@ The first thing that needs to be done in order to utilize this tool is to set th
 
 ![2ip_forward](https://github.com/DavidBrosnan/Blog_articles/blob/master/MITM_SSL_Strip/2ip_forward.png)
 
- `arpspoof [-i interface] [-t target] [-r]` `host` _-i : What network interface you’re operating this attack on (can be applicable if you’re running multiple network cards on a single VM)_ _-t : The target who’s arp cache we want to poison (Victim)_ _-r : Allows us to poison both the target and host simultaneously_ _Host : The machine you're lying about to the target  (Server)_ 
+ `arpspoof [-i interface] [-t target] [-r]` `host` 
+
+_-i : What network interface you’re operating this attack on (can be applicable if you’re running multiple network cards on a single VM)_ 
+
+_-t : The target who’s arp cache we want to poison (Victim)_ 
+
+_-r : Allows us to poison both the target and host simultaneously_ 
+
+_Host : The machine you're lying about to the target  (Server)_ 
 
 
 ![3arpspoof](https://github.com/DavidBrosnan/Blog_articles/blob/master/MITM_SSL_Strip/3arpspoof.png) 
 
 
-![4Diagram](https://github.com/DavidBrosnan/Blog_articles/blob/master/MITM_SSL_Strip/4diagram.png)
+![4Diagram](https://github.com/DavidBrosnan/Blog_articles/blob/master/MITM_SSL_Strip/4Diagram.png)
 
 
  Now our Victim will navigate to the Server’s IP address (192.168.56.106) and enter a set of  credentials into the login form. 
@@ -81,7 +136,13 @@ So all sides of the conversation are happy; the server directed who he believes 
 
 ## <span style="text-decoration: underline;">Using SSLStrip</span>
 
-Usage for our purposes: `sslstrip [-l port]  ` _-l : the port for sslstrip to listen on for incoming http connections_ Like arpspoof, there is a configuration that has to be taken care of in our iptables firewall before this tool can do its job. Basically what we need to do is instruct iptables to take inbound packets coming into the attacker machine with a destination port of 80 (from the Victim) and redirect them to the port sslstrip is listening on. `iptables -t nat -A PREROUTING -p tcp --destination-port 80 -j REDIRECT --to-port `
+Usage for our purposes: 
+
+`sslstrip [-l port]  ` 
+
+_-l : the port for sslstrip to listen on for incoming http connections_ 
+
+Like arpspoof, there is a configuration that has to be taken care of in our iptables firewall before this tool can do its job. Basically what we need to do is instruct iptables to take inbound packets coming into the attacker machine with a destination port of 80 (from the Victim) and redirect them to the port sslstrip is listening on. `iptables -t nat -A PREROUTING -p tcp --destination-port 80 -j REDIRECT --to-port `
 
 
 ![14iptables](https://github.com/DavidBrosnan/Blog_articles/blob/master/MITM_SSL_Strip/14iptables.png)
@@ -109,7 +170,9 @@ So it may seem like an eternity ago but remember when I said security profession
 ![18response](https://github.com/DavidBrosnan/Blog_articles/blob/master/MITM_SSL_Strip/18response.png)
 
 
-Now we have minimized the attack window for someone to SSLStrip our secured browsing to a point where they have to be in the middle of a MITM attack either the first time we ever connect to the website or when the HSTS cache entry for the website expires and it is our first new connection. By stripping out the header in either of those scenarios the attack goes through as normal. So we have this great standard that appeared in RFC 6797 in November 2012 for a tool that was created in 2011, which allows for websites to secure their visitors by easily adding a single header to every HTTP response and as long as the browser being used accepts and understands the HSTS policy we can ensure that websites that require a secure connection get one. Since the user's browser will know ahead of time it needs an HTTPS connection it won't give SSLStrip the opportunity to keep the connection as HTTP. Yet either because of lack of knowledge or motivation HSTS has had a low adoption rate amongst the industry and attacks like this are still viable as a result. So until website owners get their act together and apply the stupidly simple fix, it looks like we'll have to stick to using client-side alternatives such as the browser plugin HTTPS Everywhere. **For more information:**] 
+Now we have minimized the attack window for someone to SSLStrip our secured browsing to a point where they have to be in the middle of a MITM attack either the first time we ever connect to the website or when the HSTS cache entry for the website expires and it is our first new connection. By stripping out the header in either of those scenarios the attack goes through as normal. So we have this great standard that appeared in RFC 6797 in November 2012 for a tool that was created in 2011, which allows for websites to secure their visitors by easily adding a single header to every HTTP response and as long as the browser being used accepts and understands the HSTS policy we can ensure that websites that require a secure connection get one. Since the user's browser will know ahead of time it needs an HTTPS connection it won't give SSLStrip the opportunity to keep the connection as HTTP. Yet either because of lack of knowledge or motivation HSTS has had a low adoption rate amongst the industry and attacks like this are still viable as a result. So until website owners get their act together and apply the stupidly simple fix, it looks like we'll have to stick to using client-side alternatives such as the browser plugin HTTPS Everywhere. 
+
+**For more information:**
 
 [http://www.thoughtcrime.org/software/sslstrip/](http://www.thoughtcrime.org/software/sslstrip/) 
 
